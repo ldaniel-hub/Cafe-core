@@ -12,30 +12,37 @@
     <name>graosapi</name>
     <description>API REST para gestão de produtores e lotes de café</description>
     <properties>
+        <!-- Versao da linguagem usada na compilacao e na execucao. -->
         <java.version>21</java.version>
     </properties>
     <dependencies>
+        <!-- MVC REST e servidor web embutido. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- Integracao Spring Data com JPA/Hibernate. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- Validacao declarativa dos DTOs com Jakarta Validation. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- Validacao de JWT bearer e protecao dos endpoints por authorities. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
+        <!-- Banco relacional em memoria para execucao didatica. -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- JUnit, Mockito e utilitarios de teste do Spring Boot. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -44,6 +51,7 @@
     </dependencies>
     <build>
         <plugins>
+            <!-- Empacota e executa a aplicacao Spring Boot. -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

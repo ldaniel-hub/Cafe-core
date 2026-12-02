@@ -1,21 +1,28 @@
+# Executa integracao continua em atualizacoes e propostas de integracao.
 name: CI
 
+# Eventos que iniciam as verificacoes automatizadas.
 on: [push, pull_request]
 
+# Permissao minima necessaria para baixar o repositorio.
 permissions:
   contents: read
 
+# Cada job roda em um executor Linux limpo.
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
+      # Obtem o conteudo do repositorio no executor.
       - name: Checkout
         uses: actions/checkout@v4
+      # Instala JDK 21 e reaproveita dependencias Maven entre execucoes.
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Compila o projeto e executa os testes definidos no Maven.
       - name: Build and test
         run: mvn --batch-mode clean verify

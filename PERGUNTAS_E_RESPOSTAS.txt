@@ -1,0 +1,251 @@
+GRAOSAPI - PERGUNTAS E RESPOSTAS PARA REVISAO
+=============================================
+
+Este roteiro foi escrito como resumo original dos topicos estudados e usa a API
+de produtores e lotes como exemplo. As respostas sao curtas para revisao; na
+prova, explique o raciocinio e relacione os conceitos quando possivel.
+
+1. O que e uma API REST?
+Resposta: E uma interface HTTP que expoe recursos identificados por URLs e usa
+representacoes, como JSON, para receber e devolver dados. Nesta API, produtor e
+lote sao recursos.
+
+2. O que significa dizer que uma API e stateless?
+Resposta: Cada requisicao contem as informacoes necessarias para ser processada,
+sem depender de uma sessao de aplicacao guardada entre chamadas. Aqui, o cliente
+envia o bearer token em cada chamada protegida.
+
+3. Qual e a funcao dos metodos GET, POST, PUT e DELETE?
+Resposta: GET consulta; POST cria ou executa uma acao; PUT atualiza/substitui os
+dados de um recurso; DELETE solicita sua remocao. A URL e o metodo juntos
+expressam a operacao.
+
+4. O que representam os status HTTP 200, 201, 204, 400, 401, 403, 404 e 409?
+Resposta: 200 indica sucesso com resposta; 201, criacao; 204, sucesso sem corpo;
+400, requisicao invalida; 401, autenticacao ausente ou invalida; 403, usuario
+autenticado sem permissao; 404, recurso inexistente; 409, conflito com o estado
+ou integridade dos dados.
+
+5. O que fazem @RestController e @RequestMapping?
+Resposta: @RestController registra a classe como controladora web que normalmente
+serializa retornos como JSON. @RequestMapping define um caminho-base compartilhado
+pelos endpoints da classe.
+
+6. Para que servem @GetMapping, @PostMapping, @PutMapping e @DeleteMapping?
+Resposta: Associam um metodo Java ao metodo HTTP e ao caminho correspondentes.
+Por exemplo, @GetMapping("/{id}") vincula uma consulta ao ID presente na URL.
+
+7. Qual a diferenca entre @PathVariable, @RequestBody e @Valid?
+Resposta: @PathVariable le valores do caminho da URL; @RequestBody converte o
+corpo JSON em objeto Java; @Valid pede ao Spring que execute as validacoes
+declaradas nesse objeto antes de chamar a logica do endpoint.
+
+8. Por que separar Controller, Service, Repository e Model?
+Resposta: O Controller trata HTTP, o Service aplica regras de negocio, o
+Repository consulta/persiste dados e o Model representa entidades do dominio.
+A separacao concentra responsabilidades e facilita testes e manutencao.
+
+9. O que e um DTO e por que a API usa DTOs?
+Resposta: DTO (Data Transfer Object) define os dados que entram ou saem pela API.
+Ele evita expor a entidade JPA diretamente, permite validar entradas e controla
+quais campos sao publicos.
+
+10. Qual a diferenca entre DTO de requisicao e DTO de resposta?
+Resposta: O DTO de requisicao representa dados aceitos do cliente e pode conter
+regras de validacao. O DTO de resposta determina os dados que a API devolve,
+incluindo valores calculados ou identificadores, sem aceitar campos indevidos.
+
+11. O que fazem @NotBlank, @NotNull, @Email e @DecimalMin?
+Resposta: Sao restricoes de validacao declarativa. @NotBlank exige texto nao
+vazio apos remover espacos; @NotNull exige valor; @Email verifica formato de
+email; @DecimalMin define um limite decimal, que pode ser exclusivo.
+
+12. Como a API responde quando um DTO e invalido?
+Resposta: A validacao falha antes de executar a logica do endpoint. O
+GlobalExceptionHandler transforma a excecao em HTTP 400 e reune mensagens de
+erro por campo.
+
+13. O que e JPA?
+Resposta: E uma especificacao Java para mapeamento objeto-relacional. Ela define
+como entidades Java sao associadas a tabelas e como o ciclo de persistencia e
+representado. Hibernate e uma implementacao comum de JPA.
+
+14. Qual e a funcao de @Entity, @Table, @Id e @GeneratedValue?
+Resposta: @Entity marca uma classe persistente; @Table pode definir a tabela;
+@Id declara a chave primaria; @GeneratedValue configura como o identificador e
+gerado.
+
+15. Para que serve @Column?
+Resposta: Configura uma coluna mapeada, por exemplo, se aceita nulo, se e unica,
+ou sua precisao e escala. A anotacao complementa o mapeamento da entidade.
+
+16. O que e um JpaRepository?
+Resposta: E uma interface do Spring Data JPA que fornece operacoes comuns de
+CRUD e paginacao sem exigir implementacao manual de cada consulta. O tipo da
+entidade e o tipo de seu ID parametrizam a interface.
+
+17. Como funciona o metodo existsByProdutorId?
+Resposta: O Spring Data interpreta o nome do metodo e deriva uma consulta que
+verifica se existe um lote cujo produtor tenha o ID fornecido. Essa consulta
+ajuda a proteger a regra de exclusao.
+
+18. Qual e a diferenca entre @OneToMany e @ManyToOne?
+Resposta: @OneToMany representa um lado que se relaciona com muitos registros;
+@ManyToOne representa muitos registros apontando para um registro. Neste dominio,
+um produtor pode ter varios lotes e cada lote pertence a um produtor.
+
+19. O que significa mappedBy no relacionamento de Produtor?
+Resposta: Indica que Produtor e o lado inverso e que o atributo "produtor" em
+Lote e o lado dono do relacionamento. A chave estrangeira fica associada a Lote.
+
+20. Para que usar FetchType.LAZY em uma relacao?
+Resposta: Para adiar o carregamento da entidade relacionada ate que ela seja
+necessaria, evitando buscar dados relacionados automaticamente em toda consulta.
+O acesso deve ocorrer dentro de um contexto de persistencia apropriado.
+
+21. Para que servem @Transactional e readOnly?
+Resposta: @Transactional define uma unidade transacional para a operacao,
+permitindo que mudancas relacionadas sejam confirmadas ou revertidas juntas.
+readOnly indica uma transacao destinada a consulta e pode permitir otimizacoes.
+
+22. Por que quantidade de estoque usa BigDecimal em vez de double?
+Resposta: BigDecimal representa valores decimais com precisao controlada, sendo
+mais adequado a quantidades e valores que nao devem sofrer os erros binarios de
+ponto flutuante.
+
+23. Como o servico impede estoque negativo?
+Resposta: Antes de subtrair uma saida, compara a quantidade solicitada com o
+saldo atual. Se nao houver saldo suficiente, lanca uma excecao e nao salva a
+alteracao.
+
+24. Por que nao se deve remover um produtor que ainda possui lotes?
+Resposta: Para manter a integridade do relacionamento e evitar referencias
+orfas. O servico consulta a existencia de lotes antes da exclusao.
+
+25. O que e tratamento global de excecoes em uma API?
+Resposta: E centralizar a conversao de erros em respostas HTTP consistentes.
+@RestControllerAdvice permite tratar excecoes dos controladores em um so lugar,
+como no GlobalExceptionHandler deste projeto.
+
+26. Qual e a diferenca entre autenticacao e autorizacao?
+Resposta: Autenticacao confirma quem e o usuario. Autorizacao determina o que
+esse usuario autenticado pode fazer. Um login valido nao concede automaticamente
+permissao para todas as rotas.
+
+27. O que e OAuth 2.0?
+Resposta: E um framework de autorizacao que define como um cliente pode obter
+acesso limitado a recursos protegidos. OAuth 2.0 nao e, por si so, um formato de
+token nem um protocolo de autenticacao de usuario.
+
+28. O que e um bearer token?
+Resposta: E uma credencial que concede acesso a quem a apresentar. Por isso,
+deve ser enviada por HTTPS, protegida contra vazamento e incluida no cabecalho
+Authorization com o esquema Bearer.
+
+29. O que e JWT?
+Resposta: JSON Web Token e um formato compacto de token composto, em geral, por
+cabecalho, claims e assinatura. A assinatura permite verificar integridade e
+origem conforme a chave e o algoritmo configurados.
+
+30. Um JWT assinado tem o conteudo criptografado?
+Resposta: Nao necessariamente. Assinatura protege a integridade, mas o conteudo
+de um JWT comum pode ser lido por quem o possui. Nao inclua segredos ou dados
+confidenciais nas claims.
+
+31. Para que servem issuer, subject, issuedAt, expiresAt e scope?
+Resposta: issuer identifica quem emitiu o token; subject identifica o usuario;
+issuedAt registra emissao; expiresAt limita validade; scope expressa permissoes
+concedidas para recursos.
+
+32. Qual e a diferenca entre 401 e 403 no acesso protegido?
+Resposta: 401 significa que nao foi apresentada uma autenticacao valida. 403
+significa que a identidade foi autenticada, mas nao tem a autoridade exigida.
+
+33. O que significa uma API stateless com JWT neste projeto?
+Resposta: O servidor valida o token enviado em cada chamada, sem manter uma
+sessao HTTP para o usuario. O token tem expiracao e carrega scopes usados nas
+regras de autorizacao.
+
+34. Por que BCrypt e usado para senhas?
+Resposta: E uma funcao de hash de senha com salt e custo configuravel, mais
+adequada que armazenar senhas em texto puro ou usar hash rapido generico. O
+projeto codifica a senha de exemplo com BCrypt.
+
+35. O que e JUnit 5?
+Resposta: E uma plataforma e conjunto de APIs para escrever e executar testes
+automatizados em Java. @Test marca um caso de teste e Assertions verifica o
+resultado esperado.
+
+36. O que e Mockito e para que servem @Mock e @InjectMocks?
+Resposta: Mockito cria objetos simulados para isolar dependencias. @Mock cria
+uma dependencia falsa; @InjectMocks instancia o objeto testado e injeta os mocks
+nele.
+
+37. O que fazem when, verify, assertEquals e assertThrows nos testes?
+Resposta: when configura o retorno de uma chamada simulada; verify confirma que
+uma interacao ocorreu; assertEquals compara resultado esperado e obtido;
+assertThrows confirma que uma operacao lanca a excecao esperada.
+
+38. Qual e a diferenca entre teste unitario e teste de integracao?
+Resposta: Teste unitario isola uma unidade, como um servico, usando mocks para
+suas dependencias. Teste de integracao verifica colaboracao real entre
+componentes, por exemplo, API, contexto Spring e banco.
+
+39. O que os testes de LoteService verificam?
+Resposta: Verificam calculo de entrada e saida, impedimento de saida acima do
+saldo e rejeicao de quantidade invalida. Tambem conferem que nao se salva lote
+quando a regra falha.
+
+40. O que e Git?
+Resposta: E um sistema distribuido de controle de versao. Ele registra mudancas
+em commits e permite comparar, recuperar e combinar versoes do projeto.
+
+41. O que sao repositorio, commit, branch e merge?
+Resposta: Repositorio guarda o historico e os arquivos; commit registra um
+conjunto de alteracoes; branch permite desenvolver uma linha de trabalho
+separada; merge integra mudancas de uma linha em outra.
+
+42. Qual a diferenca entre Git e GitHub?
+Resposta: Git e a ferramenta de controle de versao. GitHub e uma plataforma de
+hospedagem e colaboracao que oferece recursos como pull requests, revisao,
+issues e automacoes.
+
+43. O que e um pull request?
+Resposta: E uma proposta para integrar alteracoes de uma branch em outra. Permite
+discutir, revisar e executar verificacoes antes do merge.
+
+44. O que e GitHub Actions?
+Resposta: E uma plataforma de automacao que executa workflows definidos em
+arquivos YAML no repositorio, em resposta a eventos ou sob demanda.
+
+45. O que fazem on, jobs, runs-on e steps em um workflow?
+Resposta: on define eventos que disparam o workflow; jobs organiza unidades de
+execucao; runs-on seleciona o ambiente; steps sao acoes ou comandos executados
+na sequencia.
+
+46. Como o workflow deste repositorio ajuda a qualidade?
+Resposta: Em push e pull_request, ele prepara Java 21, configura cache Maven e
+executa clean verify. Assim, a integracao e bloqueada por falhas de build ou
+testes, conforme as regras configuradas no GitHub.
+
+47. O que e integracao continua (CI)?
+Resposta: E a pratica de integrar mudancas frequentemente e validar cada
+integracao automaticamente com build e testes, detectando problemas mais cedo.
+
+48. Por que o segredo JWT nao deve ficar no codigo?
+Resposta: Segredos versionados podem ser expostos a qualquer pessoa com acesso
+ao repositorio e ao historico. Devem ser configurados por ambiente ou armazenados
+em um cofre de segredos; a chave deste projeto e apenas didatica.
+
+49. Qual e a sequencia de uma chamada protegida neste projeto?
+Resposta: O cliente envia login e senha; o servidor autentica e emite JWT; o
+cliente envia o token como Bearer; o Resource Server verifica assinatura e
+validade; as regras de scope autorizam ou negam o endpoint.
+
+50. Como explicar a arquitetura completa de criacao de um lote?
+Resposta: O Controller recebe JSON e valida o DTO; chama o Service; o Service
+localiza o produtor e aplica as regras; o Repository persiste a entidade JPA;
+o Controller transforma a entidade em DTO e responde 201 com a localizacao do
+recurso.
+
+FIM

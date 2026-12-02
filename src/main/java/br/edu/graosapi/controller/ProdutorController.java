@@ -19,40 +19,48 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/produtores")
+// Camada HTTP responsável pelas operações REST de produtores.
 public class ProdutorController {
     private final ProdutorService service;
 
+    // Dependência injetada pelo Spring via construtor.
     public ProdutorController(ProdutorService service) {
         this.service = service;
     }
 
+    // Retorna a coleção de produtores como DTOs de resposta.
     @GetMapping
     public List<ProdutorResponse> listar() {
         return service.listar().stream().map(this::converter).toList();
     }
 
+    // Consulta um produtor pelo identificador na URL.
     @GetMapping("/{id}")
     public ProdutorResponse buscar(@PathVariable Long id) {
         return converter(service.buscarPorId(id));
     }
 
+    // Cria um produtor validado e responde 201 Created com a localização do recurso.
     @PostMapping
     public ResponseEntity<ProdutorResponse> cadastrar(@Valid @RequestBody ProdutorRequest request) {
         Produtor salvo = service.cadastrar(criarEntidade(request));
         return ResponseEntity.created(URI.create("/api/produtores/" + salvo.getId())).body(converter(salvo));
     }
 
+    // Atualiza os campos do produtor já existente.
     @PutMapping("/{id}")
     public ProdutorResponse atualizar(@PathVariable Long id, @Valid @RequestBody ProdutorRequest request) {
         return converter(service.atualizar(id, request));
     }
 
+    // Exclui o produtor; o serviço impede remoção quando existem lotes associados.
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> remover(@PathVariable Long id) {
         service.remover(id);
         return ResponseEntity.noContent().build();
     }
 
+    // Constrói a entidade a partir apenas dos campos aceitos na requisição.
     private Produtor criarEntidade(ProdutorRequest request) {
         Produtor produtor = new Produtor();
         produtor.setNome(request.nome());
@@ -61,6 +69,7 @@ public class ProdutorController {
         return produtor;
     }
 
+    // Converte entidade para DTO, controlando quais dados saem pela API.
     private ProdutorResponse converter(Produtor produtor) {
         return new ProdutorResponse(produtor.getId(), produtor.getNome(), produtor.getEmail(), produtor.getMunicipio());
     }

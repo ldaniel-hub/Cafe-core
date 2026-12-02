@@ -16,11 +16,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+// Testes unitários do serviço sem subir Spring nem conectar a um banco real.
 class ProdutorServiceTest {
+    // Simulações dos repositórios usadas pelo Mockito.
     @Mock ProdutorRepository produtorRepository;
     @Mock LoteRepository loteRepository;
+    // Instância real do serviço recebendo as dependências simuladas.
     @InjectMocks ProdutorService service;
 
+    // Verifica que a busca devolve o produtor retornado pelo repositório.
     @Test
     void deveBuscarProdutorPorId() {
         Produtor produtor = new Produtor();
@@ -31,6 +35,7 @@ class ProdutorServiceTest {
         verify(produtorRepository).findById(1L);
     }
 
+    // Verifica que ID ausente produz a exceção de domínio esperada.
     @Test
     void deveRetornarNaoEncontradoParaIdInexistente() {
         when(produtorRepository.findById(9L)).thenReturn(Optional.empty());

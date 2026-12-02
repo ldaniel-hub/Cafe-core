@@ -12,11 +12,14 @@ import java.util.List;
 
 @Entity
 @Table(name = "produtores")
+// Entidade JPA que representa quem produz os lotes de café.
 public class Produtor {
+    // Chave primária gerada pelo banco.
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Dados básicos persistidos do produtor.
     @Column(nullable = false)
     private String nome;
 
@@ -26,9 +29,11 @@ public class Produtor {
     @Column(nullable = false)
     private String municipio;
 
+    // Lado inverso do relacionamento; o campo "produtor" em Lote mantém a chave estrangeira.
     @OneToMany(mappedBy = "produtor")
     private List<Lote> lotes = new ArrayList<>();
 
+    // Getters e setters expõem os dados necessários às camadas da aplicação e ao JPA.
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }

@@ -27,12 +27,15 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+// Centraliza autenticação, emissão/verificação de JWT e regras de acesso HTTP.
 public class SecurityConfig {
+    // BCrypt armazena senhas como hashes com salt em vez de texto puro.
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    // Usuários em memória para estudo; uma aplicação real deve usar armazenamento apropriado.
     @Bean
     UserDetailsService users(PasswordEncoder encoder) {
         return new InMemoryUserDetailsManager(
@@ -43,6 +46,7 @@ public class SecurityConfig {
         );
     }
 
+    // Combina busca de usuário e verificação da senha codificada.
     @Bean
     AuthenticationManager authenticationManager(UserDetailsService users, PasswordEncoder encoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
@@ -51,6 +55,7 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
+    // Constrói a chave HMAC e falha cedo se o segredo configurado for curto demais.
     @Bean
     SecretKey jwtKey(@Value("${app.jwt.secret}") String secret) {
         if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
@@ -59,18 +64,22 @@ public class SecurityConfig {
         return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 
+    // Assinador usado pelo endpoint de login para emitir tokens HS256.
     @Bean
     JwtEncoder jwtEncoder(SecretKey jwtKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtKey));
     }
 
+    // Verificador usado pelo Resource Server para validar tokens recebidos.
     @Bean
     JwtDecoder jwtDecoder(SecretKey jwtKey) {
         return NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
+    // Define API sem sessão: login é público e cada recurso exige o scope correspondente.
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // A API usa bearer token em vez de cookies de sessão; por isso não depende de CSRF.
         return http.csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
@@ -83,6 +92,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/lotes", "/api/lotes/*/movimentacoes").hasAuthority("SCOPE_lotes:write")
                 .requestMatchers(HttpMethod.PUT, "/api/lotes/**").hasAuthority("SCOPE_lotes:write")
                 .requestMatchers(HttpMethod.DELETE, "/api/lotes/**").hasAuthority("SCOPE_lotes:write")
+                // Rotas não listadas explicitamente ficam bloqueadas por padrão.
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
             .build();
