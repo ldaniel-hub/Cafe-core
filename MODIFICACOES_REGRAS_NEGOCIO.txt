@@ -1,0 +1,309 @@
+GRAOSAPI - GUIA DE MUDANCAS PARA NOVAS REGRAS DE NEGOCIO
+========================================================
+
+OBJETIVO
+--------
+Este guia complementa PERGUNTAS_E_RESPOSTAS.txt. Ele mostra onde uma nova regra
+de negocio provavelmente sera implementada na API de produtores e lotes, o que
+cada camada deve fazer e quais testes atualizar. O impacto exato depende da
+regra: nem toda mudanca exige alterar todos os arquivos listados.
+
+1. POR ONDE COMECAR
+-------------------
+Antes de editar, transforme o pedido em comportamento verificavel:
+
+- Qual operacao e afetada (cadastro, consulta, atualizacao, exclusao ou
+  movimentacao)?
+- Quais dados e condicoes determinam se a operacao e permitida?
+- Qual deve ser o resultado quando a regra e aceita?
+- O que deve acontecer quando a regra e violada (status HTTP e mensagem)?
+- A regra precisa sobreviver a reinicializacoes e ser protegida contra chamadas
+  simultaneas?
+
+Depois, localize a operacao no Controller, siga para o Service e identifique
+quais dados o Repository e os DTOs precisam fornecer. Escreva testes para o
+caminho permitido e para os casos rejeitados antes de considerar a mudanca
+concluida.
+
+2. ARQUIVOS MAIS PROVAVEIS DE MUDAR
+----------------------------------
+
+2.1 Regras da operacao: Service
+
+Arquivos:
+  src/main/java/br/edu/graosapi/service/ProdutorService.java
+  src/main/java/br/edu/graosapi/service/LoteService.java
+
+E o lugar mais provavel para uma regra de negocio. O Service coordena buscas,
+verifica as condicoes e altera/persiste entidades dentro de uma transacao.
+Exemplos existentes: LoteService impede estoque negativo; ProdutorService
+impede excluir produtor que ainda tenha lotes.
+
+Como ficaria:
+- Regra sobre dados de produtor: validar ou coordenar a operacao em
+  ProdutorService.
+- Regra sobre lote ou estoque: validar e atualizar em LoteService.
+- Se a regra precisar consultar outro recurso, usar o Repository apropriado.
+- Rejeitar a operacao com uma excecao de dominio adequada, sem salvar dados
+  quando a validacao falhar.
+
+Exemplo ilustrativo: para impedir que dois produtores usem o mesmo email, o
+servico consultaria se o email ja pertence a outro produtor antes de salvar.
+Na atualizacao, a busca precisa ignorar o proprio ID do produtor.
+
+2.2 Validacao dos dados de entrada: DTOs Request
+
+Arquivos:
+  src/main/java/br/edu/graosapi/dto/ProdutorRequest.java
+  src/main/java/br/edu/graosapi/dto/LoteRequest.java
+  src/main/java/br/edu/graosapi/dto/MovimentacaoRequest.java
+
+Mudar quando a regra disser respeito ao formato, presenca ou limite de um campo
+recebido pela API. Os DTOs atuais usam Jakarta Validation, por exemplo
+@NotBlank, @NotNull, @Email e @DecimalMin.
+
+Como ficaria:
+- Adicionar ou ajustar anotacoes de validacao junto ao campo afetado.
+- Se a validacao depender de consultas ao banco ou de outros campos/registros,
+  mantela no Service; uma anotacao simples nao substitui uma regra de negocio.
+- @Valid nos Controllers ja aciona as validacoes dos DTOs atuais.
+
+Exemplo: se a quantidade de uma movimentacao tiver um limite positivo maximo,
+o limite pode ser validado na entrada; se variar por lote ou produtor, deve ser
+verificado no Service.
+
+2.3 Consultas necessarias: Repository
+
+Arquivos:
+  src/main/java/br/edu/graosapi/repository/ProdutorRepository.java
+  src/main/java/br/edu/graosapi/repository/LoteRepository.java
+
+Mudar quando o Service precisar de uma consulta que nao esteja disponivel nos
+metodos herdados de JpaRepository. O Spring Data JPA pode derivar consultas
+simples pelo nome do metodo.
+
+Como ficaria:
+- Para verificar duplicidade: adicionar uma consulta de existencia, como
+  existsByEmail(...).
+- Para atualizacao com exclusao do registro atual: uma consulta como
+  existsByEmailAndIdNot(...).
+- O Service chama essa consulta antes de persistir.
+
+O projeto ja possui existsByProdutorId(Long produtorId), usado para bloquear a
+exclusao de produtor com lotes associados. Evite adicionar consulta se um metodo
+herdado ja resolve a necessidade.
+
+2.4 Campos e restricoes persistidos: Model
+
+Arquivos:
+  src/main/java/br/edu/graosapi/model/Produtor.java
+  src/main/java/br/edu/graosapi/model/Lote.java
+
+Mudar somente quando a regra exigir um novo dado persistido, alterar seu tipo,
+ou impor uma restricao de integridade no banco.
+
+Como ficaria:
+- Criar o campo com o tipo apropriado e mapear com @Column ou anotacoes de
+  relacionamento, seguindo os padroes da entidade.
+- Se o campo for obrigatorio, considerar nullable = false; se for unico,
+  considerar unique = true.
+- Ajustar a estrategia de schema/migracao conforme o ambiente do projeto.
+  Atualmente, o projeto usa H2 e configuracao de estudo; uma anotacao na
+  entidade nao substitui um plano de migracao para um banco ja existente.
+
+Exemplo: uma nova data de validade de lote exigiria campo na entidade e,
+provavelmente, validacao na criacao/atualizacao e testes correspondentes.
+
+2.5 Campos aceitos e devolvidos: DTOs Request e Response
+
+Arquivos:
+  src/main/java/br/edu/graosapi/dto/ProdutorRequest.java
+  src/main/java/br/edu/graosapi/dto/ProdutorResponse.java
+  src/main/java/br/edu/graosapi/dto/LoteRequest.java
+  src/main/java/br/edu/graosapi/dto/LoteResponse.java
+
+Request muda quando o cliente precisa enviar um dado novo ou quando muda a
+validacao de um dado. Response muda quando a API deve expor um novo dado.
+Nao exponha automaticamente toda a entidade JPA.
+
+Como ficaria:
+- Adicionar o campo ao record correspondente.
+- Mapear o campo no Controller ao converter entre entidade e DTO.
+- Atualizar chamadas e testes que constroem ou comparam o DTO.
+- Nao aceitar no Request dados que devem ser calculados ou controlados pelo
+  servidor, como ID gerado ou saldo que so pode mudar por movimentacao.
+
+2.6 Contrato HTTP: Controller
+
+Arquivos:
+  src/main/java/br/edu/graosapi/controller/ProdutorController.java
+  src/main/java/br/edu/graosapi/controller/LoteController.java
+
+Mudar quando for necessario expor uma nova operacao, rota, parametro ou formato
+de resposta. Controllers atuais recebem DTOs, chamam Services e convertem
+entidades para DTOs.
+
+Como ficaria:
+- Reutilizar uma rota existente se a operacao ja fizer parte do CRUD.
+- Para uma acao nova, adicionar o mapeamento HTTP adequado, validar a entrada,
+  chamar o Service e manter o contrato de resposta coerente (por exemplo,
+  201 para criacao e 204 para exclusao sem corpo).
+- Manter a regra no Service; nao duplicar a regra de negocio no Controller.
+- Atualizar conversores quando mudar o DTO de resposta.
+
+Uma mudanca interna de regra que nao muda o contrato HTTP normalmente nao exige
+alterar o Controller.
+
+2.7 Resposta de erros: GlobalExceptionHandler e excecoes
+
+Arquivos:
+  src/main/java/br/edu/graosapi/exception/GlobalExceptionHandler.java
+  src/main/java/br/edu/graosapi/exception/ResourceNotFoundException.java
+  src/main/java/br/edu/graosapi/dto/ApiError.java
+
+Mudar se a nova regra exigir um tipo de erro ou status diferente. Hoje,
+ResourceNotFoundException resulta em 404; IllegalArgumentException e erros de
+validacao resultam em 400; violacoes de integridade do banco resultam em 409.
+
+Como ficaria:
+- Reutilizar o mapeamento atual se status e significado forem os mesmos.
+- Se a regra representar conflito com o estado existente (por exemplo,
+  duplicidade), considerar uma excecao de conflito especifica e mapeia-la para
+  409, em vez de depender de uma excecao generica.
+- Preservar o formato ApiError e mensagens que ajudem o cliente a corrigir a
+  requisicao sem revelar detalhes internos.
+
+2.8 Testes unitarios de regra: testes dos Services
+
+Arquivos:
+  src/test/java/br/edu/graosapi/service/ProdutorServiceTest.java
+  src/test/java/br/edu/graosapi/service/LoteServiceTest.java
+
+Sao os testes mais provaveis de mudar quando uma regra de negocio e alterada.
+Usam JUnit 5 e Mockito para testar o Service sem banco real.
+
+Como ficaria:
+- Configurar os retornos dos mocks para o cenario.
+- Verificar o resultado/alteracao quando a regra permite a operacao.
+- Usar assertThrows para a violacao.
+- Usar verify(..., never()).save(...) ou never().delete(...) para confirmar que
+  a operacao rejeitada nao persistiu a mudanca, quando aplicavel.
+- Cobrir detalhes importantes, como atualizacao de um registro existente,
+  duplicidade, limites exatos, ausencia de dados e valores de fronteira.
+
+Exemplo: para a regra de email unico, testar email ainda nao usado, email
+pertencente a outro produtor e atualizacao mantendo o proprio email.
+
+2.9 Testes do contrato HTTP ou da persistencia
+
+Possiveis novos arquivos em src/test/java/br/edu/graosapi/controller/ ou
+src/test/java/br/edu/graosapi/repository/.
+
+Adicionar quando for importante verificar a integracao real entre endpoint,
+validacao, status/corpo HTTP, seguranca, JPA ou banco. Os testes atuais
+encontrados concentram-se nos Services; nao ha atualmente testes de Controller
+ou Repository nos caminhos de producao observados.
+
+Exemplos:
+- Controller: confirmar status HTTP, formato ApiError, validacao do JSON e
+  autorizacao da rota.
+- Repository/integracao: confirmar que uma restricao ou consulta funciona com
+  JPA e o banco de teste.
+- Nao substituir testes unitarios simples por testes de integracao sem
+  necessidade; escolher o nivel que cobre o risco da regra.
+
+2.10 Acesso e autorizacao: SecurityConfig
+
+Arquivo:
+  src/main/java/br/edu/graosapi/config/SecurityConfig.java
+
+Mudar somente se a nova regra alterar quem pode executar uma operacao ou quais
+scopes sao exigidos. Uma regra sobre valores de negocio, por si so, pertence ao
+Service e nao requer alterar a seguranca.
+
+2.11 Documentacao e workflow
+
+Arquivos:
+  README.md
+  PERGUNTAS_E_RESPOSTAS.txt
+  .github/workflows/ci.yml
+
+Atualizar README.md quando endpoints, campos, exemplos ou comportamento visivel
+ao cliente mudarem. Atualizar PERGUNTAS_E_RESPOSTAS.txt quando a mudanca
+introduzir um conceito ou comportamento que deva entrar no material de revisao.
+O workflow de CI normalmente nao muda: ele ja executa mvn clean verify.
+
+3. COMO UMA REGRA PODE PERCORRER AS CAMADAS
+-------------------------------------------
+Exemplo ilustrativo: "nao permitir email repetido entre produtores".
+
+1. ProdutorRepository: disponibilizar consulta de existencia por email; para
+   atualizacao, excluir o proprio ID da verificacao.
+2. ProdutorService: consultar antes de cadastrar/atualizar e interromper a
+   operacao em caso de conflito.
+3. Excecao/GlobalExceptionHandler: representar conflito com status apropriado
+   (por exemplo, 409) e manter o formato ApiError.
+4. Controller: provavelmente nao precisa mudar, pois as rotas CRUD ja existem
+   e o corpo de requisicao continua igual.
+5. Testes de ProdutorService: cobrir cadastro permitido, duplicidade e
+   atualizacao do mesmo registro sem falso conflito; verificar que conflito nao
+   salva.
+6. Teste HTTP: opcional, mas util para confirmar o status e o corpo de erro no
+   contrato real.
+7. Model: considerar restricao de unicidade no banco para proteger contra
+   concorrencia; planejar schema/migracao se o banco nao for descartavel.
+8. README: documentar apenas se o comportamento publico ou sua interpretacao
+   precisar ser explicada.
+
+Esse exemplo nao significa que toda regra de email deva ser implementada
+exatamente assim. A verificacao na aplicacao melhora a mensagem; a restricao no
+banco protege a integridade em concorrencia. A escolha depende do requisito e
+do banco usado.
+
+4. CASOS COMUNS E IMPACTO PROVAVEL
+----------------------------------
+
+Nova regra somente de limite ou calculo:
+  Service + teste do Service; DTO se o limite for simples e independente do
+  banco. Controller geralmente nao muda.
+
+Novo campo enviado pelo cliente:
+  DTO Request + Service + possivelmente Model/Repository + testes; Controller
+  so se precisar adaptar validacao, mapeamento ou contrato.
+
+Novo campo devolvido ao cliente:
+  DTO Response + conversor no Controller + testes e README se necessario.
+
+Nova consulta ou regra de duplicidade:
+  Repository + Service + testes; Model/schema quando a integridade tambem
+  precisar ser garantida pelo banco.
+
+Nova operacao CRUD ou acao de negocio:
+  Controller + Service + possivelmente Repository e DTOs + testes HTTP/unitarios
+  + documentacao do endpoint.
+
+Nova regra de permissao:
+  SecurityConfig + testes de seguranca/Controller + documentacao de acesso.
+
+5. CHECKLIST ANTES DE CONCLUIR
+------------------------------
+- A regra foi implementada no Service apropriado, sem duplicacao no Controller?
+- Os dados de entrada tem validacao adequada e os campos de saida estao
+  mapeados?
+- Casos invalidos retornam status e ApiError coerentes?
+- A operacao rejeitada deixa o banco inalterado?
+- Foram cobertos casos permitidos, rejeitados e limites relevantes?
+- Se houver integridade persistente, foi considerada a restricao/migracao do
+  banco, nao apenas a validacao em memoria?
+- README e perguntas e respostas refletem mudancas visiveis ou novos conceitos?
+- A verificacao do projeto passa com mvn clean verify?
+
+RESUMO
+------
+Na maioria das novas regras, comece pelo Service e seu teste unitario. DTO,
+Repository, Model, Controller, tratamento de erros, seguranca e documentacao
+entram conforme a regra mudar entrada, consultas, persistencia, contrato HTTP,
+status de erro, autorizacao ou comportamento documentado. O objetivo e alterar
+somente as camadas realmente afetadas e testar o comportamento observavel.
+
+FIM
